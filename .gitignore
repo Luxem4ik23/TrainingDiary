@@ -1,0 +1,13 @@
+.env
+**/.env
+.idea/
+.vscode/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+*.log
+backend/tmp/
+backend/.cache/
+report_qa/

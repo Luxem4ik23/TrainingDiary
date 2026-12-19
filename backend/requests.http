@@ -1,0 +1,56 @@
+@baseUrl = http://localhost:8080
+@token = paste-access-token-here
+@exerciseId = paste-exercise-uuid-here
+@workoutId = paste-workout-uuid-here
+
+### Health
+GET {{baseUrl}}/health
+
+### Register a new account (use a unique email)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"email":"student@example.org","password":"strong-password-123"}
+
+### Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email":"student@example.org","password":"strong-password-123"}
+
+### Current account
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Create exercise
+POST {{baseUrl}}/exercises
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name":"Жим лёжа","muscleGroup":"Грудь"}
+
+### List exercises
+GET {{baseUrl}}/exercises
+Authorization: Bearer {{token}}
+
+### Create workout
+POST {{baseUrl}}/workouts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"startedAt":"2026-12-19T18:00:00+03:00","durationMinutes":50,"notes":"Тренировка A","exercises":[{"exerciseId":"{{exerciseId}}","position":1,"sets":[{"repetitions":10,"weightKg":40},{"repetitions":8,"weightKg":45}]}]}
+
+### Read workout with nested exercises and sets
+GET {{baseUrl}}/workouts/{{workoutId}}
+Authorization: Bearer {{token}}
+
+### Replace workout and its nested rows
+PUT {{baseUrl}}/workouts/{{workoutId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"startedAt":"2026-12-19T18:00:00+03:00","durationMinutes":55,"notes":"Исправлена длительность","exercises":[{"exerciseId":"{{exerciseId}}","position":1,"sets":[{"repetitions":10,"weightKg":42.5}]}]}
+
+### Delete workout
+DELETE {{baseUrl}}/workouts/{{workoutId}}
+Authorization: Bearer {{token}}
