@@ -2,13 +2,14 @@
 import argparse, json, sqlite3, urllib.request, urllib.error, webbrowser
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+import journal_store
 base=Path(__file__).resolve().parent
 p=argparse.ArgumentParser()
 p.add_argument('--port',type=int,default=8750)
 p.add_argument('--db',type=Path,default=Path.home()/'training-diary.sqlite')
 p.add_argument('--no-browser',action='store_true')
 args=p.parse_args()
-with sqlite3.connect(args.db) as db: db.execute("CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)")
+journal_store.initialize(args.db)
 class Handler(BaseHTTPRequestHandler):
  def send(self,status,data,mime='application/json'):
   self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
@@ -18,16 +19,21 @@ class Handler(BaseHTTPRequestHandler):
   n=int(self.headers.get('Content-Length',0))
   if not 0<=n<=1048576:return self.send(413,b'{}')
   body=self.rfile.read(n)
-  if self.path=='/local':
-   with sqlite3.connect(args.db) as db:
-    if self.command=='PUT':
-     try:
-      obj=json.loads(body)
-      if not isinstance(obj['entries'],list):raise ValueError()
-     except (ValueError,TypeError,KeyError):return self.send(400,b'{}')
-     db.execute("INSERT OR REPLACE INTO journal VALUES(1,?)",(body.decode(),));db.commit()
-    row=db.execute("SELECT body FROM journal WHERE id=1").fetchone()
-   return self.send(200,row[0].encode() if row else b'{"entries":[]}')
+  if self.path in {'/local', '/local/entry', '/local/backup'}:
+   try:
+    if self.command == 'GET' and self.path == '/local':
+     state = journal_store.read(args.db)
+    elif self.command == 'PUT':
+     state = journal_store.write(args.db, self.path, json.loads(body))
+    else:
+     return self.send(405, b'{}')
+   except journal_store.Conflict:
+    return self.send(409, b'{}')
+   except (ValueError, TypeError, KeyError, AttributeError, sqlite3.IntegrityError):
+    return self.send(400, b'{}')
+   except sqlite3.Error:
+    return self.send(503, b'{}')
+   return self.send(200, json.dumps(state).encode())
   if self.path in {'/api/auth/login','/api/auth/register','/api/diary'}:
    req=urllib.request.Request('http://127.0.0.1:8080'+self.path[4:],data=body or None,method=self.command,headers={'Content-Type':'application/json','Authorization':self.headers.get('Authorization','')})
    try:
